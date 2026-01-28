@@ -1,6 +1,6 @@
-# Multi-Agent Research System
+# Crypto Research Agent
 
-A multi-agent research system that coordinates specialized subagents to research any topic and generate comprehensive PDF reports with data visualizations.
+A multi-agent crypto research system that coordinates specialized subagents to research crypto projects, tokens, DeFi protocols, and market trends. Generates comprehensive Markdown reports with airdrop participation guides, market analysis, and Twitter sentiment.
 
 ## Quick Start
 
@@ -8,14 +8,50 @@ A multi-agent research system that coordinates specialized subagents to research
 # Install dependencies
 uv sync
 
-# Set your API key
-export ANTHROPIC_API_KEY="your-api-key"
+# Set your API keys
+export ANTHROPIC_API_KEY="your-anthropic-api-key"
+export TWITTER_API_KEY="your-twitter-api-key"
 
-# Run the agent
-uv run python research_agent/agent.py
+# Or copy .env.example to .env and fill in your keys
+cp .env.example .env
+
+# Run the agent (choose mode)
+uv run python research_agent/agent.py --mode fast   # Fast mode (2-3 min)
+uv run python research_agent/agent.py --mode deep   # Deep mode (8-12 min, default)
+uv run python research_agent/agent.py               # Default is deep mode
 ```
 
-Then ask: "Research quantum computing developments in 2025"
+Then ask: "Research Arbitrum" or "Research OpenMind token"
+
+### API Keys Required
+
+- **Anthropic API Key**: Get from [console.anthropic.com](https://console.anthropic.com/settings/keys)
+- **Twitter API Key**: Get from [twitterapi.io](https://twitterapi.io) for Twitter/X sentiment analysis
+
+## Research Modes
+
+### Fast Mode (2-3 minutes)
+```bash
+uv run python research_agent/agent.py --mode fast
+```
+- **Speed**: 2-3 minutes per research
+- **Researchers**: 1-2 agents spawned
+- **Searches**: 3-4 essential searches per researcher
+- **Twitter**: 10 high-quality tweets (50+ likes, verified)
+- **Coverage**: Essentials (overview, price, sentiment, airdrops)
+- **Use case**: Quick overview, price check, airdrop opportunities
+
+### Deep Mode (8-12 minutes) - DEFAULT
+```bash
+uv run python research_agent/agent.py --mode deep
+uv run python research_agent/agent.py  # Same as deep
+```
+- **Speed**: 8-12 minutes per research
+- **Researchers**: 3-4 agents spawned in parallel
+- **Searches**: 6-8 comprehensive searches per researcher
+- **Twitter**: 15-20 tweets with broader coverage
+- **Coverage**: Comprehensive (tech, tokenomics, TVL, competitive analysis)
+- **Use case**: Investment decisions, thorough due diligence
 
 ## How It Works
 
@@ -44,10 +80,20 @@ Then ask: "Research quantum computing developments in 2025"
 
 ## Example Queries
 
-- "Research quantum computing developments"
-- "What are current trends in renewable energy?"
-- `/competitive-analysis Tesla`
-- `/market-trends artificial intelligence`
+**Fast Mode** (quick checks):
+- "Research OpenMind token"
+- "What's the sentiment on Arbitrum?"
+- "Check if there's an airdrop for Gradient"
+
+**Deep Mode** (thorough research):
+- "Research Arbitrum L2 ecosystem"
+- "Compare Aave vs Compound DeFi protocols"
+- "Research the AI x Crypto narrative"
+
+**Slash Commands** (any mode):
+- `/research Solana`
+- `/competitive-analysis Uniswap`
+- `/market-trends DeFi`
 
 ## Output Structure
 

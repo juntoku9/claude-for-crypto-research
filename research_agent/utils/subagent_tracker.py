@@ -235,6 +235,38 @@ class SubagentTracker:
         # Fallback: generic (truncated)
         return str(tool_input)[:max_length]
 
+    def _log_tool_completion(self, agent_label: str, tool_name: str, duration: float, output_size: int, error: Optional[str] = None):
+        """
+        Log tool completion to console with timing info.
+
+        Args:
+            agent_label: Label for the agent (e.g., "RESEARCHER-1")
+            tool_name: Name of the tool that completed
+            duration: Duration in seconds
+            output_size: Size of output in bytes
+            error: Error message if failed
+        """
+        if error:
+            status = f"✗ {tool_name} failed"
+            message = f"\n[{agent_label}] {status}: {error[:50]}"
+        else:
+            status = f"✓ {tool_name} complete"
+            # Format output size
+            if output_size < 1024:
+                size_str = f"{output_size}B"
+            elif output_size < 1024 * 1024:
+                size_str = f"{output_size/1024:.1f}KB"
+            else:
+                size_str = f"{output_size/(1024*1024):.1f}MB"
+
+            message = f"\n[{agent_label}] {status} ({duration:.1f}s, {size_str})"
+
+        logger.info(message.strip())
+        if self.transcript_writer:
+            self.transcript_writer.write(message)
+        else:
+            print(message, flush=True)
+
     def _log_to_jsonl(self, log_entry: Dict[str, Any]):
         """Write structured log entry to JSONL file."""
         if self.tool_log_file:
@@ -302,6 +334,11 @@ class SubagentTracker:
         if not record:
             return {'continue_': True}
 
+        # Calculate duration
+        start_time = datetime.fromisoformat(record.timestamp)
+        end_time = datetime.now()
+        duration = (end_time - start_time).total_seconds()
+
         # Update record with output
         record.tool_output = tool_response
 
@@ -309,26 +346,30 @@ class SubagentTracker:
         error = tool_response.get('error') if isinstance(tool_response, dict) else None
         if error:
             record.error = error
-            session = self.sessions.get(record.parent_tool_use_id)
-            if session:
-                logger.warning(f"[{session.subagent_id}] Tool {record.tool_name} error: {error}")
 
         # Get agent info for logging
         session = self.sessions.get(record.parent_tool_use_id)
         agent_id = session.subagent_id if session else "MAIN_AGENT"
         agent_type = session.subagent_type if session else "lead"
 
+        # Calculate output size
+        output_size = len(str(tool_response)) if tool_response else 0
+
+        # Log completion to console (visual feedback for user)
+        self._log_tool_completion(agent_id, record.tool_name, duration, output_size, error)
+
         # Log completion to JSONL
         self._log_to_jsonl({
             "event": "tool_call_complete",
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": end_time.isoformat(),
             "tool_use_id": tool_use_id,
             "agent_id": agent_id,
             "agent_type": agent_type,
             "tool_name": record.tool_name,
             "success": error is None,
             "error": error,
-            "output_size": len(str(tool_response)) if tool_response else 0
+            "output_size": output_size,
+            "duration_seconds": duration
         })
 
         return {'continue_': True}

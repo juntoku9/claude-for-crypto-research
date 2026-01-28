@@ -1,7 +1,9 @@
 """Entry point for crypto research agent using AgentDefinition for subagents."""
 
+import argparse
 import asyncio
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions, AgentDefinition, HookMatcher
@@ -24,7 +26,21 @@ def load_prompt(filename: str) -> str:
         return f.read().strip()
 
 
-async def chat():
+def parse_args():
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Crypto Research Agent - Multi-agent crypto research system"
+    )
+    parser.add_argument(
+        '--mode',
+        choices=['fast', 'deep'],
+        default='deep',
+        help='Research mode: fast (2-3 min, 1-2 researchers, lighter searches) or deep (8-12 min, 3-4 researchers, comprehensive) [default: deep]'
+    )
+    return parser.parse_args()
+
+
+async def chat(mode: str = 'deep'):
     """Start interactive chat with the crypto research agent."""
 
     # Check API key first, before creating any files
@@ -40,9 +56,10 @@ async def chat():
     # Create transcript writer
     transcript = TranscriptWriter(transcript_file)
 
-    # Load prompts
-    lead_agent_prompt = load_prompt("lead_agent.txt")
-    researcher_prompt = load_prompt("researcher.txt")
+    # Load prompts and inject mode
+    mode_upper = mode.upper()
+    lead_agent_prompt = load_prompt("lead_agent.txt").replace("{MODE}", mode_upper)
+    researcher_prompt = load_prompt("researcher.txt").replace("{MODE}", mode_upper)
     report_writer_prompt = load_prompt("report_writer.txt")
 
     # Initialize subagent tracker with transcript writer and session directory
@@ -100,11 +117,14 @@ async def chat():
         model="haiku"
     )
 
+    mode_display = "FAST (2-3 min)" if mode == "fast" else "DEEP (8-12 min)"
+
     print("\n" + "=" * 50)
     print("  Crypto Research Agent")
     print("=" * 50)
+    print(f"\nMode: {mode_display}")
     print("\nResearch any token, project, protocol, or trend.")
-    print("Get a comprehensive PDF report with charts.")
+    print("Get comprehensive Markdown reports with airdrop guides.")
     print("\nExamples:")
     print("  - 'Research Arbitrum'")
     print("  - 'Research the AI crypto narrative'")
@@ -147,4 +167,5 @@ async def chat():
 
 
 if __name__ == "__main__":
-    asyncio.run(chat())
+    args = parse_args()
+    asyncio.run(chat(mode=args.mode))
