@@ -57,26 +57,44 @@ class TwitterAPIClient:
     BASE_URL = "https://api.twitterapi.io/twitter"
     
     def __init__(self, api_key: str | None = None):
-        self.api_key = api_key or os.environ.get("TWITTER_API_KEY")
+        # Explicit constructor arguments are legacy keys and must stay on that host.
+        blipbird_key = os.getenv("BLIPBIRD_API_KEY", "").strip() if api_key is None else ""
+        self.api_key = api_key or blipbird_key or os.environ.get("TWITTER_API_KEY")
+        self.base_url = "https://api.blipbird.com/twitter" if blipbird_key else self.BASE_URL
         if not self.api_key:
             raise ValueError(
-                "Twitter API key not found. Set TWITTER_API_KEY environment variable."
+                "Twitter API key not found. Set BLIPBIRD_API_KEY for live reads."
             )
     
     def _get_headers(self) -> dict[str, str]:
         return {"X-API-Key": self.api_key, "Content-Type": "application/json"}
     
+    @staticmethod
+    def _page(response: httpx.Response) -> dict:
+        if response.status_code == 410 and response.request.url.host == "api.twitterapi.io":
+            raise ValueError("TwitterAPI.io discontinued service (410). Configure BLIPBIRD_API_KEY.")
+        response.raise_for_status()
+        body = response.json()
+        if body.get("error") or body.get("status") in ("error", "failed"):
+            raise ValueError("X provider rejected the request")
+        if isinstance(body.get("data"), dict):
+            body = {**body["data"], **body}
+        if not isinstance(body.get("tweets"), list):
+            raise ValueError("Invalid X response: missing tweets")
+        return body
+
     async def search_tweets(
         self, query: str, count: int = 10, query_type: str = "Latest"
     ) -> list[TweetData]:
-        url = f"{self.BASE_URL}/tweet/advanced_search"
-        params = {"query": query, "queryType": query_type, "count": count}
+        url = f"{self.base_url}/tweet/advanced_search"
+        params = {"query": query, "queryType": query_type}
+        if self.base_url == self.BASE_URL:
+            params["count"] = count
         
         async with httpx.AsyncClient(timeout=self.DEFAULT_TIMEOUT) as client:
             response = await client.get(url, params=params, headers=self._get_headers())
-            response.raise_for_status()
-            data = response.json()
-            return [self._parse_tweet(t) for t in data.get("tweets", []) if t]
+            data = self._page(response)
+            return [self._parse_tweet(t) for t in data["tweets"][:count] if t]
     
     async def get_user_tweets(
         self, username: str | None = None, user_id: str | None = None,
@@ -85,7 +103,7 @@ class TwitterAPIClient:
         if not username and not user_id:
             raise ValueError("Either username or user_id required")
         
-        url = f"{self.BASE_URL}/user/last_tweets"
+        url = f"{self.base_url}/user/last_tweets"
         params = {"includeReplies": str(include_replies).lower()}
         if user_id:
             params["userId"] = user_id
@@ -93,6 +111,7 @@ class TwitterAPIClient:
             params["userName"] = username
         
         all_tweets = []
+        seen_cursors = set()
         cursor = ""
         
         async with httpx.AsyncClient(timeout=self.DEFAULT_TIMEOUT) as client:
@@ -100,9 +119,8 @@ class TwitterAPIClient:
                 if cursor:
                     params["cursor"] = cursor
                 response = await client.get(url, params=params, headers=self._get_headers())
-                response.raise_for_status()
-                data = response.json()
-                tweets_data = data.get("data", {}).get("tweets", data.get("tweets", []))
+                data = self._page(response)
+                tweets_data = data["tweets"]
                 
                 for t in tweets_data:
                     if len(all_tweets) >= count:
@@ -110,9 +128,12 @@ class TwitterAPIClient:
                     if t:
                         all_tweets.append(self._parse_tweet(t))
                 
-                if not data.get("has_next_page") or not data.get("next_cursor"):
+                cursor = data.get("next_cursor")
+                if not tweets_data or not data.get("has_next_page"):
                     break
-                cursor = data.get("next_cursor", "")
+                if not isinstance(cursor, str) or not cursor.strip() or cursor in seen_cursors:
+                    break
+                seen_cursors.add(cursor)
         
         return all_tweets
     
@@ -213,7 +234,7 @@ async def main():
         client = TwitterAPIClient()
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
-        print("\nSet TWITTER_API_KEY: export TWITTER_API_KEY='your-key'", file=sys.stderr)
+        print("\nSet BLIPBIRD_API_KEY: export BLIPBIRD_API_KEY='your-key'", file=sys.stderr)
         sys.exit(1)
 
     try:

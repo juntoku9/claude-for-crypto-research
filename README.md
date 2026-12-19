@@ -10,7 +10,7 @@ uv sync
 
 # Set your API keys
 export ANTHROPIC_API_KEY="your-anthropic-api-key"
-export TWITTER_API_KEY="your-twitter-api-key"
+export BLIPBIRD_API_KEY="your-blipbird-key"
 
 # Or copy .env.example to .env and fill in your keys
 cp .env.example .env
@@ -26,7 +26,7 @@ Then ask: "Research Arbitrum" or "Research OpenMind token"
 ### API Keys Required
 
 - **Anthropic API Key**: Get from [console.anthropic.com](https://console.anthropic.com/settings/keys)
-- **Twitter API Key**: Get from [twitterapi.io](https://twitterapi.io) for Twitter/X sentiment analysis
+- **Twitter API Key**: TwitterAPI.io has discontinued service (410). Use a separate paid Blipbird key for the X research skill. It takes precedence over the legacy environment key for this skill only.
 
 ## Research Modes
 
