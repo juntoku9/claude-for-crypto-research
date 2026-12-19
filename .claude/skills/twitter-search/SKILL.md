@@ -5,6 +5,8 @@ description: Search Twitter/X for crypto sentiment, influencer opinions, and com
 
 # Twitter/X Search for Crypto Research
 
+Set `BLIPBIRD_API_KEY` for paid X reads. Leave legacy credentials on their original host. Search limits results locally to one page. Account timelines can fetch multiple pages.
+
 ## Overview
 
 Search Twitter/X for real-time crypto sentiment and discussions. Essential for:
